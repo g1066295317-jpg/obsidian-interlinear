@@ -1,0 +1,38 @@
+{
+  "name": "obsidian-interlinear",
+  "version": "1.0.0",
+  "description": "Obsidian 段落对照翻译与双语沉浸阅读插件（移植自 zotero-interlinear）：支持五类翻译后端、四种对照布局、划词/悬停联动高亮、双栏同步滚动、术语表、阅读助手与双语导出。",
+  "main": "main.js",
+  "author": "g1066295317-jpg",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/g1066295317-jpg/obsidian-interlinear.git"
+  },
+  "homepage": "https://github.com/g1066295317-jpg/obsidian-interlinear",
+  "bugs": {
+    "url": "https://github.com/g1066295317-jpg/obsidian-interlinear/issues"
+  },
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "typecheck": "tsc -noEmit -skipLibCheck",
+    "test": "node -e \"require('esbuild').buildSync({entryPoints:['test/core.test.ts'],bundle:true,platform:'node',format:'cjs',outfile:'test/.core.test.cjs'})\" && node --test test/.core.test.cjs"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "interlinear",
+    "bilingual",
+    "translation",
+    "ai"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.25.0",
+    "obsidian": "^1.8.0",
+    "tslib": "^2.8.1",
+    "typescript": "^5.8.0"
+  }
+}
