@@ -4,10 +4,7 @@
   简体中文 · <a href="./README_EN.md">English</a>
 </p>
 
-# Interlinear for Obsidian
 
-> [!IMPORTANT]
-> **当前状态（2026-12-01）**：今日发现功能移植尚不完善，当前版本仍需安装 Zotero 10 才能正常使用完整功能。未安装 Zotero 时的内置回退方案尚不能替代完整功能，目前正在修改和完善。
 
 > 面向 Obsidian 用户的沉浸式段落对照翻译插件，移植自 [Muanyan-mjq/zotero-interlinear](https://github.com/Muanyan-mjq/zotero-interlinear) —— 让 Markdown 实时预览、阅读视图与学术 PDF（支持 Zotero 10 官方 SDT 版面引擎）在原窗口内实现按需翻译、左右内嵌对照与双向同步滚动。
 
