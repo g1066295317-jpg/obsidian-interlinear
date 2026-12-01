@@ -314,9 +314,14 @@ export class InterlinearPdfReaderView extends ItemView {
       this.pdfDoc = pdfDoc;
       this.totalPages = pdfDoc.numPages || 0;
 
-      // 优先使用 Zotero 10 官方 Zotero.SDT.ensure() 引擎
+      // 优先使用独立内置 SDT 神经网络版面引擎（未安装 Zotero 时自动首次下载 14MB 引擎包）
       const sdtEngine = getOrCreateSdtEngine(this.resolvePluginAbsDir());
-      if (sdtEngine.isAvailable()) {
+      const sdtReady = await sdtEngine.ensureAssetsReady((msg) => {
+        if (loading.isConnected) {
+          loading.textContent = msg;
+        }
+      });
+      if (sdtReady) {
         try {
           loading.textContent = `${getString("obsidian-pdf-loading")} (Zotero SDT Engine 0%)`;
           const structure = await sdtEngine.ensure(pdfBytes, {
@@ -411,8 +416,9 @@ export class InterlinearPdfReaderView extends ItemView {
     const pageCanvas = await this.renderPageCanvas(task.pageNumber);
     if (!pageCanvas || !task.imgEl.isConnected) return;
 
-    const padX = 6;
-    const padY = 4;
+    // 裁剪框已在 pdfColumnSlicer 中做了中缝钳位与相邻行防重叠，不再二次外扩避免串入邻列或上下行
+    const padX = task.slice.sliceKind === "visual-only" ? 1 : 0;
+    const padY = task.slice.sliceKind === "visual-only" ? 1 : 0;
     const sx = Math.max(0, Math.floor((task.slice.bbox.x - padX) * SLICE_RENDER_SCALE));
     const sy = Math.max(0, Math.floor((task.slice.bbox.y - padY) * SLICE_RENDER_SCALE));
     const sw = Math.min(

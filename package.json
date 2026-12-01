@@ -1,6 +1,6 @@
 {
   "name": "obsidian-interlinear",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Obsidian 段落对照翻译与双语沉浸阅读插件（移植自 zotero-interlinear）：支持五类翻译后端、四种对照布局、划词/悬停联动高亮、双栏同步滚动、术语表、阅读助手与双语导出。",
   "main": "main.js",
   "author": "g1066295317-jpg",

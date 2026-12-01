@@ -1,7 +1,7 @@
 {
   "id": "obsidian-interlinear",
   "name": "Interlinear",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minAppVersion": "1.5.0",
   "description": "Immersive paragraph-by-paragraph bilingual reading for Obsidian (ported from zotero-interlinear): 5 translation services, 4 layouts, synced highlights, dual-pane mirror, glossary, reading assistant, and bilingual export.",
   "author": "g1066295317-jpg (ported from Muanyan-mjq/zotero-interlinear)",

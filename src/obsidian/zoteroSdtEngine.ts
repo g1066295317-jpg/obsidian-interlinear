@@ -1,8 +1,18 @@
 /**
  * Zotero 10 官方 Structured Document Text (SDT) 引擎移植版
  * 完整复刻 Zotero.SDT.ensure() / PDFWorker.getStructuredDocumentText + openStructuredDocumentTextPack
+ * 支持独立引擎包 sdt-assets.zip 自动下载与本地持久化缓存（无需用户安装 Zotero 10）
  * 许可证：AGPL-3.0-or-later (与 Zotero 及本插件同源)
  */
+
+const SDT_ASSETS_RELEASE_URL =
+  "https://github.com/g1066295317-jpg/obsidian-interlinear/releases/download/1.1.0/sdt-assets.zip";
+
+const SDT_ASSETS_MIRROR_URLS = [
+  SDT_ASSETS_RELEASE_URL,
+  `https://ghfast.top/${SDT_ASSETS_RELEASE_URL}`,
+  `https://gh-proxy.com/${SDT_ASSETS_RELEASE_URL}`,
+];
 
 export interface SDTTextStyle {
   bold?: boolean;
@@ -414,6 +424,13 @@ export class ZoteroAssetProvider {
     }
   }
 
+  public reset(): void {
+    this.omniBuf = null;
+    this.zipIndex = null;
+    this.memCache.clear();
+    this.resolvedSourceDesc = null;
+  }
+
   private hasLocalAssetsDir(): boolean {
     if (!this.pluginDir) return false;
     try {
@@ -440,6 +457,8 @@ export class ZoteroAssetProvider {
       }
 
       if (this.pluginDir) {
+        // 优先使用插件自带的独立 SDT 引擎包（无需用户安装 Zotero）
+        candidates.push(path.join(this.pluginDir, "sdt-assets.zip"));
         candidates.push(path.join(this.pluginDir, "omni.ja"));
       }
 
@@ -632,12 +651,79 @@ export class ZoteroSDTEngine {
     }
   >();
 
+  private downloadPromise: Promise<boolean> | null = null;
+
   constructor(private pluginDir?: string, customZoteroPath?: string) {
     this.assetProvider = new ZoteroAssetProvider(pluginDir, customZoteroPath);
   }
 
   public isAvailable(): boolean {
     return this.assetProvider.isAvailable();
+  }
+
+  /**
+   * 确保 SDT 神经网络引擎包已就绪：
+   * 1. 若本地已有 sdt-assets.zip 或已安装 Zotero 10 omni.ja，立即返回 true；
+   * 2. 若未安装 Zotero 10，则首次自动从本插件 GitHub Release（含国内镜像回退）下载 14MB 独立引擎包 sdt-assets.zip 并永久缓存。
+   */
+  public async ensureAssetsReady(onStatus?: (msg: string) => void): Promise<boolean> {
+    if (this.isAvailable()) return true;
+    if (!this.pluginDir) return false;
+    if (this.downloadPromise) return this.downloadPromise;
+
+    this.downloadPromise = (async () => {
+      try {
+        const fs = require("fs") as typeof import("fs");
+        const path = require("path") as typeof import("path");
+        const { requestUrl } = require("obsidian") as typeof import("obsidian");
+        const targetPath = path.join(this.pluginDir!, "sdt-assets.zip");
+        const tmpPath = `${targetPath}.tmp`;
+
+        for (let i = 0; i < SDT_ASSETS_MIRROR_URLS.length; i++) {
+          const url = SDT_ASSETS_MIRROR_URLS[i];
+          const sourceLabel = i === 0 ? "GitHub Release" : `备用镜像 ${i}`;
+          onStatus?.(`首次使用：正在自动下载内置 SDT 版面引擎（约 14 MB，${sourceLabel}）...`);
+          try {
+            const resp = await requestUrl({
+              url,
+              method: "GET",
+              throw: false,
+            });
+            if (resp.status >= 200 && resp.status < 300 && resp.arrayBuffer) {
+              const bytes = new Uint8Array(resp.arrayBuffer);
+              // 校验 ZIP 魔数 (PK\x03\x04) 且文件完整（> 5 MB）
+              if (
+                bytes.byteLength > 5 * 1024 * 1024 &&
+                bytes[0] === 0x50 &&
+                bytes[1] === 0x4b &&
+                bytes[2] === 0x03 &&
+                bytes[3] === 0x04
+              ) {
+                fs.mkdirSync(this.pluginDir!, { recursive: true });
+                fs.writeFileSync(tmpPath, Buffer.from(bytes));
+                fs.renameSync(tmpPath, targetPath);
+                this.assetProvider.reset();
+                if (this.isAvailable()) {
+                  onStatus?.("内置 SDT 版面引擎已就绪，正在解析论文结构...");
+                  return true;
+                }
+              }
+            }
+          } catch (err) {
+            console.warn(`[Interlinear ZoteroSDT] 从 ${sourceLabel} 下载引擎包失败:`, err);
+          }
+        }
+      } catch (err) {
+        console.warn("[Interlinear ZoteroSDT] 自动下载内置 SDT 引擎包异常:", err);
+      }
+      return false;
+    })();
+
+    try {
+      return await this.downloadPromise;
+    } finally {
+      this.downloadPromise = null;
+    }
   }
 
   public getSourceDescription(): string | null {

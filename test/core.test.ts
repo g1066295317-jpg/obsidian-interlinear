@@ -424,6 +424,20 @@ describe("PDF 版面分析与公式/算法/行内变量保护", () => {
     // 且子图图注已被清洗连字为 naïve 并保留为可翻译 caption
     assert.ok(translatableTexts.some((t) => t.includes("(a) Inception module, naïve version")));
     assert.ok(sliced.slices.some((s) => s.sliceKind === "visual-only" && s.role === "figure"));
+
+    // 验证左右列切片绝不越过双栏中缝串字，且同列相邻切片在垂直方向无重叠
+    for (const s of sliced.slices) {
+      if (s.columnTag === "left") {
+        assert.ok(s.bbox.x + s.bbox.width <= sliced.gutterX, "左列切片不得越过中缝");
+      } else if (s.columnTag === "right") {
+        assert.ok(s.bbox.x >= sliced.gutterX, "右列切片不得侵入左列");
+      }
+    }
+    const leftOnly = sliced.slices.filter((s) => s.columnTag === "left");
+    for (let i = 1; i < leftOnly.length; i++) {
+      const prevEnd = leftOnly[i - 1].bbox.y + leftOnly[i - 1].bbox.height;
+      assert.ok(prevEnd <= leftOnly[i].bbox.y + 0.01, "相邻切片垂直方向不得重叠切到邻行");
+    }
   });
 
   it("Zotero 10 官方 SDT 引擎应支持跨列/跨页段落拼接、连字符消除与公式图表裁剪几何计算", () => {

@@ -9,7 +9,7 @@ This plugin (`obsidian-interlinear`) is maintained at [g1066295317-jpg/obsidian-
 - **Adapted Upstream Pull Requests**:
   - PR #20 by `daxiaxiong88` (`AGPL-3.0-or-later`): OpenAI-compatible provider approach in `src/providers/openai.ts` and `src/providers/openaiProtocol.ts`.
   - PR #19 (`AGPL-3.0-or-later`): Paragraph-marker rules for batched translations.
-- **Zotero SDT Engine**: The PDF Structured Document Text (SDT) unpacker and DOM renderer (`src/obsidian/zoteroSdtEngine.ts`, `src/obsidian/zoteroSdtRenderer.ts`) are ported from Zotero (`AGPL-3.0-or-later`). No Zotero binary assets or ONNX models are bundled in this repository; at runtime on desktop, the plugin reads the user's locally installed Zotero `omni.ja` if present, or falls back to the built-in single-column PDF slicer.
+- **Zotero SDT Engine**: The PDF Structured Document Text (SDT) unpacker, DOM renderer, and standalone `sdt-assets.zip` release bundle (`src/obsidian/zoteroSdtEngine.ts`, `src/obsidian/zoteroSdtRenderer.ts`, `resource/document-worker/*`) are ported/packaged from Zotero (`AGPL-3.0-or-later`). Binary ONNX/WASM assets are distributed via GitHub Releases (`sdt-assets.zip`) under the same `AGPL-3.0-or-later` license rather than committed into the Git source tree.
 
 ## Summary of Modifications (2026-11)
 

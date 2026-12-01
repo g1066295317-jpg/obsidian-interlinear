@@ -138,6 +138,28 @@ export function detectTwoColumnGutter(
     bestRight / total >= 0.26 &&
     crossCount / total <= 0.22;
 
+  if (isTwoColumn) {
+    // 用左右两列实际最内侧边缘的中点精修 gutterX，最大化两侧安全间距
+    let leftInnerMax = -Infinity;
+    let rightInnerMin = Infinity;
+    for (const it of meaningful) {
+      const x1 = it.x;
+      const x2 = it.x + it.width;
+      if (x2 <= bestGutter + 1) {
+        if (x2 > leftInnerMax) leftInnerMax = x2;
+      } else if (x1 >= bestGutter - 1) {
+        if (x1 < rightInnerMin) rightInnerMin = x1;
+      }
+    }
+    if (
+      Number.isFinite(leftInnerMax) &&
+      Number.isFinite(rightInnerMin) &&
+      rightInnerMin > leftInnerMax + 2
+    ) {
+      bestGutter = (leftInnerMax + rightInnerMin) * 0.5;
+    }
+  }
+
   return { isTwoColumn, gutterX: bestGutter };
 }
 
@@ -274,18 +296,33 @@ function sliceColumnIntoBlocks(
   colLeft: number,
   colRight: number,
   columnTag: "full" | "left" | "right",
+  gutterX?: number,
 ): PdfSingleColumnSlice[] {
   if (!lines.length) return [];
   const colWidth = Math.max(60, colRight - colLeft);
   const slices: PdfSingleColumnSlice[] = [];
 
-  /** 将垂直区间标准化为与当前列同宽的规整单列裁剪框 */
-  const normalizeColumnBox = (raw: PdfBBox): PdfBBox => ({
-    x: Math.max(0, Math.min(raw.x, colLeft) - 4),
-    y: Math.max(0, raw.y - 2),
-    width: Math.max(raw.width + 8, colRight - Math.min(raw.x, colLeft) + 8),
-    height: Math.max(8, raw.height + 4),
-  });
+  // 严格限制水平安全边界，防止切片越过双栏中缝串入邻列文字
+  const safeMinX =
+    columnTag === "right" && gutterX !== undefined
+      ? Math.max(gutterX + 1, colLeft - 1.5)
+      : Math.max(0, colLeft - 2);
+  const safeMaxX =
+    columnTag === "left" && gutterX !== undefined
+      ? Math.min(gutterX - 1, colRight + 1.5)
+      : colRight + 2;
+
+  /** 将垂直区间标准化为与当前列同宽、且绝不越过中缝的规整单列裁剪框 */
+  const normalizeColumnBox = (raw: PdfBBox): PdfBBox => {
+    const x1 = Math.max(safeMinX, Math.min(raw.x, colLeft) - 1.5);
+    const x2 = Math.min(safeMaxX, Math.max(raw.x + raw.width, colRight) + 1.5);
+    return {
+      x: x1,
+      y: Math.max(0, raw.y - 1),
+      width: Math.max(8, x2 - x1),
+      height: Math.max(8, raw.height + 2),
+    };
+  };
 
   // 预处理：如果遇到 Figure N / (a) ... 图注，向上回溯吸收紧邻该图注上方的矢量图短标签行！
   const absorbedByDiagram = new Set<number>();
@@ -571,6 +608,21 @@ function sliceColumnIntoBlocks(
     i = j;
   }
 
+  // 垂直边界中点钳位：确保相邻切片的裁剪框绝不互相侵入上一行/下一行
+  slices.sort((a, b) => a.bbox.y - b.bbox.y);
+  for (let idx = 1; idx < slices.length; idx++) {
+    const prev = slices[idx - 1];
+    const curr = slices[idx];
+    const prevBottom = prev.bbox.y + prev.bbox.height;
+    if (prevBottom > curr.bbox.y) {
+      const midY = (prevBottom + curr.bbox.y) * 0.5;
+      prev.bbox.height = Math.max(6, midY - prev.bbox.y);
+      const currBottom = curr.bbox.y + curr.bbox.height;
+      curr.bbox.y = midY;
+      curr.bbox.height = Math.max(6, currBottom - midY);
+    }
+  }
+
   return slices;
 }
 
@@ -689,13 +741,13 @@ export function slicePdfPageToSingleColumn(
     // 左列从上到下切割为单列切片
     const mainLeft = leftLines.filter((l) => l.y >= topBoundaryY);
     textSlices.push(
-      ...sliceColumnIntoBlocks(mainLeft, medianFontSize, leftColMin, leftColMax, "left"),
+      ...sliceColumnIntoBlocks(mainLeft, medianFontSize, leftColMin, leftColMax, "left", gutterX),
     );
 
     // 右列从上到下切割为单列切片
     const mainRight = rightLines.filter((l) => l.y >= topBoundaryY);
     textSlices.push(
-      ...sliceColumnIntoBlocks(mainRight, medianFontSize, rightColMin, rightColMax, "right"),
+      ...sliceColumnIntoBlocks(mainRight, medianFontSize, rightColMin, rightColMax, "right", gutterX),
     );
 
     if (bottomFullLines.length) {
